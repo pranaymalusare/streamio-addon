@@ -84,7 +84,7 @@ ALL_GENRES = "All genres"
 
 MANIFEST = {
     "id": "community.indian-ott-recent",
-    "version": "1.4.0",
+    "version": "1.4.1",
     "name": "Indian OTT - New Hindi & Marathi Movies & Series",
     "description": (
         "Recently released Hindi and Marathi movies and series streaming in India on "
@@ -177,17 +177,33 @@ def platforms_of(detail: dict) -> list[str]:
     return names
 
 
+def nice_date(iso: str) -> str:
+    """'2026-11-14' -> '14 Nov 2026'."""
+    try:
+        d = date.fromisoformat(iso)
+    except ValueError:
+        return iso
+    return f"{d.day} {d:%b %Y}"
+
+
+def newest_first(metas: list[dict]) -> list[dict]:
+    """Order by release date, newest at the top; undated titles go last."""
+    return sorted(metas, key=lambda m: m.get("released", ""), reverse=True)
+
+
 def to_meta(detail: dict, type_: str) -> dict:
     """Build a Stremio meta object from a TMDB movie / TV detail record."""
     imdb_id = (detail.get("external_ids") or {}).get("imdb_id") or detail.get("imdb_id")
     on = platforms_of(detail)
     overview = detail.get("overview") or ""
-    language = OTHER_LANGUAGES.get(detail.get("original_language"))
-    header = ([f"Language: {language}"] if language else []) + \
-             ([f"Streaming on: {', '.join(on)}"] if on else [])
-    description = ("\n".join(header) + "\n\n" if header else "") + overview
     # Movies use title / release_date; series use name / first_air_date.
     release = detail.get("release_date") or detail.get("first_air_date") or ""
+    language = OTHER_LANGUAGES.get(detail.get("original_language"))
+    header = ([f"{'Released' if type_ == 'movie' else 'First aired'}: {nice_date(release)}"]
+              if release else []) + \
+             ([f"Language: {language}"] if language else []) + \
+             ([f"Streaming on: {', '.join(on)}"] if on else [])
+    description = ("\n".join(header) + "\n\n" if header else "") + overview
     runtime = detail.get("runtime") or next(iter(detail.get("episode_run_time") or []), None)
     meta = {
         "id": imdb_id or f"tmdb:{detail['id']}",
@@ -266,7 +282,8 @@ async def build_catalog(type_: str, lang: str, platform: str | None, skip: int) 
         *(title_detail(type_, m["id"]) for m in page.get("results", [])),
         return_exceptions=True,
     )
-    return [to_meta(d, type_) for d in details if isinstance(d, dict)]
+    # TMDB already sends newest first; sort again so the order is guaranteed.
+    return newest_first([to_meta(d, type_) for d in details if isinstance(d, dict)])
 
 
 async def top_rated_in_language(lang: str, genre_ids: str | None) -> list[dict]:

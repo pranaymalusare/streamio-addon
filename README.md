@@ -32,7 +32,8 @@ Use `TMDB_BEARER_TOKEN` instead of `TMDB_API_KEY` if you have the long
 - Four catalogs in Discover: **New Hindi/Marathi Movies on OTT** (Movies) and
   **New Hindi/Marathi Series on OTT** (Series).
 - In these four, the genre dropdown filters by platform.
-- Each description starts with "Streaming on: …".
+- Newest release first (movies by release date, series by first air date).
+- Each description starts with the release date and "Streaming on: …".
 - A fifth catalog in Discover → Movies: **Must-Watch Indian Movies (Other
   Languages)**. Movies only, no series.
   - Languages: Tamil, Telugu, Malayalam, Kannada, Bengali, Punjabi, Gujarati,
