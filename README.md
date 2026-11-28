@@ -43,10 +43,32 @@ Use `TMDB_BEARER_TOKEN` instead of `TMDB_API_KEY` if you have the long
   - Default view: Comedy, Thriller, Mystery and Crime. The genre dropdown
     switches to one genre or to "All genres".
 
+## Order of titles
+
+- **Hindi and Marathi movies**: newest arrival on OTT first. The OTT date is
+  TMDB's India digital release date; if TMDB has none, the day the twice-daily
+  job first saw the film on a platform; if neither, the release date.
+  Descriptions show "New on OTT" and "In cinemas" dates.
+- **Hindi and Marathi series**: newest episode first, so a new season of an
+  older show moves to the top. Descriptions show "Latest episode".
+- **Must-watch**: newest release first.
+
 ## When the data updates
 
-- Catalog pages are cached for 1 hour (`CATALOG_TTL`); title details for 24.
-- TMDB refreshes streaming availability from JustWatch about once a day.
+A GitHub Actions job (`.github/workflows/refresh-catalogs.yml`) rebuilds all
+catalogs at **12 AM and 12 PM IST** into `data/catalogs.json` and commits it.
+Vercel redeploys with the new file, and the add-on serves it instantly.
+GitHub may start scheduled jobs up to about an hour late at busy times.
+
+One-time setup:
+
+1. GitHub repository → Settings → Secrets and variables → Actions →
+   New repository secret: name `TMDB_API_KEY`, value your TMDB key.
+2. Actions tab → "Refresh catalogs" → Run workflow, to build the first copy.
+
+Check `https://<your-address>/status.json` for the last rebuild time and the
+number of titles per catalog. Without `data/catalogs.json` the add-on falls
+back to querying TMDB live, ordered by release date.
 
 ## Settings (environment variables)
 
