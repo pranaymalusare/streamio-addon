@@ -84,7 +84,7 @@ ALL_GENRES = "All genres"
 
 MANIFEST = {
     "id": "community.indian-ott-recent",
-    "version": "1.3.1",
+    "version": "1.4.0",
     "name": "Indian OTT - New Hindi & Marathi Movies & Series",
     "description": (
         "Recently released Hindi and Marathi movies and series streaming in India on "
@@ -278,7 +278,8 @@ async def top_rated_in_language(lang: str, genre_ids: str | None) -> list[dict]:
         "vote_count.gte": MIN_VOTES,
         "primary_release_date.gte": f"{date.today().year - YEARS_BACK}-01-01",
         "primary_release_date.lte": date.today().isoformat(),
-        "sort_by": "vote_average.desc",
+        # Newest first, so the page cap keeps the most recent good films.
+        "sort_by": "primary_release_date.desc",
         "include_adult": "false",
     }
     if genre_ids:
@@ -295,7 +296,7 @@ async def top_rated_in_language(lang: str, genre_ids: str | None) -> list[dict]:
 
 
 async def build_must_watch(genre: str | None, skip: int) -> list[dict]:
-    """Best-rated movies of the last YEARS_BACK years, all other Indian languages."""
+    """Good movies of the last YEARS_BACK years, all other Indian languages, newest first."""
     if genre == ALL_GENRES:
         genre_ids = None
     elif genre:
@@ -315,8 +316,10 @@ async def build_must_watch(genre: str | None, skip: int) -> list[dict]:
         for group in per_language:
             if isinstance(group, Exception):
                 raise group
+    # Newest release first; same-day releases ordered by rating.
     ranked = sorted(movies.values(),
-                    key=lambda m: (-m.get("vote_average", 0), -m.get("vote_count", 0)))
+                    key=lambda m: (m.get("release_date") or "", m.get("vote_average", 0)),
+                    reverse=True)
     details = await asyncio.gather(
         *(title_detail("movie", m["id"]) for m in ranked[skip:skip + PAGE_SIZE]),
         return_exceptions=True,

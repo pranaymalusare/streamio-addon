@@ -37,7 +37,7 @@ Use `TMDB_BEARER_TOKEN` instead of `TMDB_API_KEY` if you have the long
   Languages)**. Movies only, no series.
   - Languages: Tamil, Telugu, Malayalam, Kannada, Bengali, Punjabi, Gujarati,
     Assamese, Odia and other Indian languages. Hindi and Marathi are excluded.
-  - Rating 7.5+ (TMDB score, with at least 50 votes), best first.
+  - Rating 7.5+ (TMDB score, with at least 50 votes), newest release first.
   - Released in the last 10 years. The window moves forward every 1 January.
   - Default view: Comedy, Thriller, Mystery and Crime. The genre dropdown
     switches to one genre or to "All genres".
