@@ -90,7 +90,7 @@ ALL_GENRES = "All genres"
 
 MANIFEST = {
     "id": "community.indian-ott-recent",
-    "version": "1.5.0",
+    "version": "1.6.0",
     "name": "Indian OTT - New Hindi & Marathi Movies & Series",
     "description": (
         "Recently released Hindi and Marathi movies and series streaming in India on "
@@ -293,6 +293,7 @@ async def build_catalog(type_: str, lang: str, platform: str | None, skip: int) 
         with_watch_providers="|".join(map(str, provider_ids)),   # | means OR
         with_watch_monetization_types="flatrate|free|ads",
         sort_by=f"{kind['date']}.desc",
+        **({"without_genres": SOAP_GENRE} if type_ == "series" else {}),
         **{f"{kind['date']}.lte": today.isoformat(),
            f"{kind['date']}.gte": (today - timedelta(days=DAYS_BACK)).isoformat()},
         include_adult="false",
@@ -374,6 +375,14 @@ SNAPSHOT_URL = os.getenv("SNAPSHOT_URL", "")  # optional: raw URL of catalogs.js
 SNAPSHOT_MAX_PAGES = 25      # up to 500 titles per TMDB query
 SNAPSHOT_PAGE_SIZE = 100     # Stremio's own page size
 BOOTSTRAP = "bootstrap"      # first_seen value for titles present on the first run
+
+# ---- Daily-soap filter for the series catalogs -------------------------------
+SOAP_GENRE = 10766           # TMDB TV genre "Soap"
+MAX_SEASON_EPISODES = 25     # web series seasons are short; soaps run to hundreds
+DAILY_PER_WEEK = 2.5         # more air days per week than this = daily show
+STREAMING_NETWORKS = ("netflix", "prime", "amazon", "hotstar", "zee5", "sonyliv",
+                      "jiocinema", "mx player", "minitv", "youtube", "alt balaji",
+                      "altt", "aha", "hoichoi", "sun nxt", "lionsgate")
 
 
 async def all_pages(path: str, params: dict, max_pages: int) -> list[dict]:
@@ -458,6 +467,36 @@ async def snapshot_movies(lang: str, first_seen: dict, bootstrap: bool) -> list[
     return sorted(items, key=lambda i: i["sort"], reverse=True)
 
 
+async def daily_soap_reason(d: dict) -> str | None:
+    """Why a TMDB TV record looks like a daily soap / daily TV show, else None."""
+    if any(g.get("id") == SOAP_GENRE for g in d.get("genres", [])):
+        return "soap genre"
+    ep = d.get("last_episode_to_air") or {}
+    count = ep.get("episode_number") or 0
+    if count > MAX_SEASON_EPISODES:
+        return f"{count} episodes in one season"
+    if count <= 1:
+        # TV soaps often have only episode 1 listed on TMDB; web shows don't.
+        networks = " ".join(n.get("name", "") for n in d.get("networks", [])).lower()
+        on_streaming = any(name in networks for name in STREAMING_NETWORKS)
+        return None if on_streaming else "one episode, TV channel"
+    # Count the days episodes went out: a soap airs most days, a web series
+    # drops all episodes at once or in weekly batches.
+    try:
+        season = await tmdb_get(f"/tv/{d['id']}/season/{ep.get('season_number')}",
+                                DETAIL_TTL)
+    except Exception:
+        return None
+    today = date.today().isoformat()
+    days = sorted({e["air_date"] for e in season.get("episodes", [])
+                   if e.get("air_date") and e["air_date"] <= today})
+    if len(days) >= 3:
+        span = max((date.fromisoformat(days[-1]) - date.fromisoformat(days[0])).days, 1)
+        if len(days) / (span / 7) > DAILY_PER_WEEK:
+            return "airs several days a week"
+    return None
+
+
 async def snapshot_series(lang: str) -> list[dict]:
     """Hindi/Marathi series on our platforms, newest episode first."""
     today = date.today()
@@ -469,6 +508,7 @@ async def snapshot_series(lang: str) -> list[dict]:
         "with_watch_monetization_types": "flatrate|free|ads",
         "include_adult": "false",
         "sort_by": "first_air_date.desc",
+        "without_genres": SOAP_GENRE,
         # Any episode aired in the window: new shows and new seasons alike.
         "air_date.gte": gte,
         "air_date.lte": lte,
@@ -476,9 +516,11 @@ async def snapshot_series(lang: str) -> list[dict]:
     ids = unique_ids([await all_pages("/discover/tv", params, SNAPSHOT_MAX_PAGES)])
     details = await asyncio.gather(*(title_detail("series", i) for i in ids),
                                    return_exceptions=True)
+    details = [d for d in details if isinstance(d, dict)]
+    soap = await asyncio.gather(*(daily_soap_reason(d) for d in details))
     items = []
-    for d in details:
-        if not isinstance(d, dict) or not (on := platforms_of(d)):
+    for d, reason in zip(details, soap):
+        if reason or not (on := platforms_of(d)):
             continue
         ep = d.get("last_episode_to_air") or {}
         latest = ep.get("air_date") if (ep.get("air_date") or "z") <= lte else None

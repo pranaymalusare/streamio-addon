@@ -51,6 +51,9 @@ Use `TMDB_BEARER_TOKEN` instead of `TMDB_API_KEY` if you have the long
   Descriptions show "New on OTT" and "In cinemas" dates.
 - **Hindi and Marathi series**: newest episode first, so a new season of an
   older show moves to the top. Descriptions show "Latest episode".
+  Daily soaps and daily TV shows are left out: anything tagged "Soap" on
+  TMDB, with more than 25 episodes in a season, airing on more than 2.5 days
+  a week, or with a single episode listed on a TV channel.
 - **Must-watch**: newest release first.
 
 ## When the data updates
